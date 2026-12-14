@@ -506,7 +506,7 @@
 <body>
 
   <div class="sidebar">
-    <div class="brand">VIDA<span class="dot">.</span></div>
+    <div class="brand" data-nav="home" style="cursor:pointer;">VIDA<span class="dot">.</span></div>
     <div class="nav-link active" data-nav="home"><span class="ic">&#8962;</span>Home</div>
     <div class="nav-link" data-nav="marca"><span class="ic">&#9835;</span>Marca personal</div>
     <div class="nav-link" data-nav="calendario"><span class="ic">&#128197;</span>Calendario</div>
@@ -1814,14 +1814,15 @@
   })();
 
   // ===== NUEVO DISEÑO: navegación Marca, mails, tiles =====
-  function showMarcaSub(name){
+  function showMarcaSub(name, fromPop){
     document.getElementById('marca-hub').style.display = (!name || name==='hub') ? 'block' : 'none';
     document.querySelectorAll('.msub').forEach(el=> el.classList.remove('visible'));
-    if(name && name!=='hub'){ const el=document.getElementById('msub-'+name); if(el) el.classList.add('visible'); }
+    if(name && name!=='hub'){ const el=document.getElementById('msub-'+name); if(el) el.classList.add('visible'); if(!fromPop) history.pushState({view:'marca', msub:name}, '', '#marca/'+name); }
     window.scrollTo(0,0);
   }
   document.addEventListener('click', e=>{
-    const t = e.target.closest('[data-msub]'); if(t){ showMarcaSub(t.dataset.msub); }
+    const t = e.target.closest('[data-msub]'); if(!t) return;
+    if(t.dataset.msub==='hub' && history.state && history.state.msub){ history.back(); } else { showMarcaSub(t.dataset.msub); }
   });
   const loadMails = ()=> JSON.parse(LS.getItem('vida_mails') || '[]');
   const saveMails = m=> LS.setItem('vida_mails', JSON.stringify(m));
@@ -1867,12 +1868,13 @@
     if(src && dst) dst.innerHTML = src.innerHTML;
   }
 
-  function goTo(view){
+  function goTo(view, fromPop){
     document.querySelectorAll('.nav-link').forEach(el=> el.classList.toggle('active', el.dataset.nav===view));
     document.querySelectorAll('.mnav-item').forEach(el=> el.classList.toggle('active', el.dataset.nav===view));
     document.querySelectorAll('.view').forEach(el=> el.classList.remove('visible'));
     document.getElementById(view+'-view').classList.add('visible');
-    if(view==='marca') showMarcaSub('hub');
+    if(view==='marca') showMarcaSub('hub', true);
+    if(!fromPop) history.pushState({view:view, msub:null}, '', '#'+view);
     if(view==='calendario') cvRender();
     if(view==='objetivos') renderObjetivos();
     if(view==='trabajo') renderWorkRules();
@@ -1880,6 +1882,13 @@
     window.scrollTo(0,0);
   }
   document.querySelectorAll('[data-nav]').forEach(el=>{ el.addEventListener('click', ()=> goTo(el.dataset.nav)); });
+  // botón atrás del navegador / trackpad / swipe del iPhone
+  history.replaceState({view:'home', msub:null}, '', location.pathname);
+  window.addEventListener('popstate', e=>{
+    const st = e.state || {view:'home', msub:null};
+    goTo(st.view || 'home', true);
+    if(st.view==='marca' && st.msub) showMarcaSub(st.msub, true);
+  });
 
   // PRECIOS EN VIVO — fetch real desde APIs públicas (corre en el navegador del usuario)
   let LIVE_PRICES = {}; // { 'Bitcoin': 61240, 'HYPE': 38.2, 'Solana': 142.5, 'Dólar blue': 1325, 'Dólar cripto': 1318 }
